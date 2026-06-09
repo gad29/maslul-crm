@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: maslul-postgres
+    environment:
+      POSTGRES_DB: maslul_crm
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-maslul_dev_2026}
+    ports:
+      - "5434:5432"
+    volumes:
+      - maslul_pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  maslul_pgdata:

@@ -1,0 +1,77 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  WORKER
+}
+
+enum VehicleType {
+  FIVE_SEATER
+  SEVEN_SEATER
+  VAN
+  TRUCK
+}
+
+enum PaymentStatus {
+  UNPAID
+  DEPOSIT
+  PAID
+  INVOICE
+}
+
+enum ReceiptStatus {
+  NOT_SENT
+  SENT
+  PRINTED
+}
+
+model User {
+  id          String    @id @default(cuid())
+  name        String
+  email       String    @unique
+  password    String
+  role        Role      @default(WORKER)
+  isActive    Boolean   @default(true)
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  jobsTaken Job[]
+
+  @@map("users")
+}
+
+model Job {
+  id            String        @id @default(cuid())
+  date          String
+  time          String
+  vehicleType   VehicleType
+  workType      String        @default("")
+  driver        String        @default("")
+  client        String        @default("")
+  company       String        @default("")
+  from          String
+  to            String
+  region        String        @default("")
+  price         Decimal       @default(0) @db.Decimal(10, 2)
+  paymentStatus PaymentStatus @default(UNPAID)
+  receiptStatus ReceiptStatus @default(NOT_SENT)
+  notes         String        @default("")
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  takenById String?
+  takenBy   User?   @relation(fields: [takenById], references: [id])
+
+  @@index([date])
+  @@index([takenById])
+  @@index([paymentStatus])
+  @@map("jobs")
+}
