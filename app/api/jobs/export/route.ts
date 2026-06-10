@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
   return new NextResponse('﻿' + csv, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="נסיעות-${dateStr}.csv"`,
+      'Content-Disposition': `attachment; filename="rides-${dateStr}.csv"; filename*=UTF-8''${encodeURIComponent(`נסיעות-${dateStr}.csv`)}`,
     },
   });
 }
