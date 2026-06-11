@@ -135,6 +135,7 @@ export default function Dashboard({ user }: { user: User }) {
       <div><p className="eyebrow">מסלול CRM</p><h1>נסיעות, קבלות והכנסות ביומן אחד.</h1><p className="muted">שלום {user.name} · {isAdmin ? 'מנהל' : 'מוקדן'}</p></div>
       <div className="actions">
         <button onClick={exportCsv}>ייצוא נתונים</button>
+        {isAdmin && <button onClick={() => router.push('/admin/finance')}>מעקב תשלומים</button>}
         {isAdmin && <button onClick={() => router.push('/admin')}>ניהול משתמשים</button>}
         <button onClick={logout}>יציאה</button>
       </div>
