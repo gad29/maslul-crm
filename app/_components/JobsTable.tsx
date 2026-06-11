@@ -25,10 +25,11 @@ type Props = {
   onSelect: (id: string) => void;
   onEdit: (job: Job) => void;
   onDelete: (id: string) => void;
+  onPrintReceipt: (job: Job) => void;
   isAdmin: boolean;
 };
 
-export default function JobsTable({ jobs, filters, setFilters, selectedId, onSelect, onEdit, onDelete, isAdmin }: Props) {
+export default function JobsTable({ jobs, filters, setFilters, selectedId, onSelect, onEdit, onDelete, onPrintReceipt, isAdmin }: Props) {
   const filteredTotal = jobs.reduce((sum, job) => sum + job.price, 0);
   const urgentJobs = jobs.filter((job) => job.paymentStatus !== 'paid' || job.receiptStatus === 'not sent').length;
 
@@ -62,6 +63,7 @@ export default function JobsTable({ jobs, filters, setFilters, selectedId, onSel
             <td><span className={`pill ${job.paymentStatus}`}>{paymentLabels[job.paymentStatus]}</span></td>
             <td>{receiptLabels[job.receiptStatus]}</td>
             <td><div className="row-actions">
+              <button onClick={(e) => { e.stopPropagation(); onPrintReceipt(job); }}>קבלה</button>
               <button onClick={(e) => { e.stopPropagation(); onEdit(job); }}>עריכה</button>
               {isAdmin && <button onClick={(e) => { e.stopPropagation(); onDelete(job.id); }}>מחיקה</button>}
             </div></td>

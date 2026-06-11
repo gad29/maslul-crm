@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { emptyJob, fixedLocations, monthKey, yearKey, type Job } from '@/lib/jobs';
+import { emptyJob, fixedLocations, formatCurrency, monthKey, yearKey, type Job } from '@/lib/jobs';
+import { printReceipt } from '@/lib/receipt-print';
 import Summary from './Summary';
 import JobForm from './JobForm';
 import Receipt from './Receipt';
@@ -25,6 +26,7 @@ export default function Dashboard({ user }: { user: User }) {
   const [notice, setNotice] = useState('');
   const [users, setUsers] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [queue, setQueue] = useState<Job[]>([]);
 
   const fetchJobs = useCallback(async () => {
     try {
@@ -101,6 +103,71 @@ export default function Dashboard({ user }: { user: User }) {
 
   function editJob(job: Job) { setDraft(job); setSelectedId(job.id); }
 
+  function newRoute() {
+    setDraft({ ...emptyJob(), takenById: user.id, takenBy: user.name });
+    setSelectedId('');
+    document.querySelector('.job-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function validDraft() {
+    if (!draft.date || !draft.time || !draft.from.trim() || !draft.to.trim()) {
+      alert('יש למלא תאריך, שעה, מקום איסוף ויעד הורדה.');
+      return false;
+    }
+    return true;
+  }
+
+  function addToQueue() {
+    if (!validDraft()) return;
+    setQueue((q) => [...q, { ...draft, id: crypto.randomUUID() }]);
+    // Keep date/company/region so adding several rides for the same day is fast
+    setDraft({ ...draft, id: crypto.randomUUID(), time: draft.time, client: '', from: '', to: '', price: 0, notes: '', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+    setNotice('הנסיעה נוספה לרשימה');
+  }
+
+  async function saveQueue() {
+    if (queue.length === 0) return;
+    try {
+      const res = await fetch('/api/jobs/batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jobs: queue.map((j) => ({
+            date: j.date, time: j.time, vehicleType: j.vehicleType, workType: j.workType,
+            driver: j.driver, client: j.client, company: j.company, from: j.from, to: j.to,
+            region: j.region, price: j.price, paymentStatus: j.paymentStatus,
+            receiptStatus: j.receiptStatus, notes: j.notes,
+            takenById: isAdmin ? (j.takenById || user.id) : user.id,
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setQueue([]);
+        await fetchJobs();
+        setNotice(`נשמרו ${data.created} נסיעות ביומן`);
+      } else {
+        alert(data.error || 'שגיאה בשמירה');
+      }
+    } catch {
+      alert('שגיאת תקשורת');
+    }
+  }
+
+  async function handlePrintReceipt(job: Job) {
+    printReceipt(job);
+    if (job.receiptStatus !== 'printed') {
+      try {
+        const res = await fetch(`/api/jobs/${job.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ receiptStatus: 'printed' }),
+        });
+        if ((await res.json()).success) await fetchJobs();
+      } catch { /* receipt still printed */ }
+    }
+  }
+
   async function deleteJob(id: string) {
     if (!confirm('למחוק את הנסיעה?')) return;
     try {
@@ -134,18 +201,38 @@ export default function Dashboard({ user }: { user: User }) {
     <header className="hero">
       <div><p className="eyebrow">מסלול CRM</p><h1>נסיעות, קבלות והכנסות ביומן אחד.</h1><p className="muted">שלום {user.name} · {isAdmin ? 'מנהל' : 'מוקדן'}</p></div>
       <div className="actions">
+        <button className="primary" onClick={newRoute}>+ נסיעה חדשה</button>
         <button onClick={exportCsv}>ייצוא נתונים</button>
+        {isAdmin && <button onClick={() => router.push('/admin/import')}>ייבוא מאקסל</button>}
         {isAdmin && <button onClick={() => router.push('/admin/finance')}>מעקב תשלומים</button>}
         {isAdmin && <button onClick={() => router.push('/admin')}>ניהול משתמשים</button>}
         <button onClick={logout}>יציאה</button>
       </div>
     </header>
     <Summary jobs={isAdmin ? jobs : filteredJobs} />
+    {queue.length > 0 && (
+      <section className="panel" style={{ padding: '20px' }}>
+        <div className="section-head">
+          <div><p className="eyebrow">רשימה לשמירה</p><h2>{queue.length} נסיעות ממתינות · {formatCurrency(queue.reduce((s, j) => s + j.price, 0))}</h2></div>
+          <div className="actions">
+            <button className="primary" onClick={saveQueue}>שמירת הכל ({queue.length})</button>
+            <button onClick={() => setQueue([])}>ניקוי רשימה</button>
+          </div>
+        </div>
+        <div className="queue-list">
+          {queue.map((j, i) => <div className="queue-item" key={j.id}>
+            <span><b>{j.date.split('-').reverse().map(Number).join('.')} {j.time}</b> · {j.client || j.company || '—'} · {j.from} ← {j.to} <small>{formatCurrency(j.price)}</small></span>
+            <button onClick={() => setQueue((q) => q.filter((_, idx) => idx !== i))}>הסרה</button>
+          </div>)}
+        </div>
+      </section>
+    )}
     <section className="workspace">
       <JobForm
         draft={draft}
         setDraft={setDraft}
         onSave={saveJob}
+        onQueue={addToQueue}
         onReset={() => setDraft({ ...emptyJob(), takenById: user.id, takenBy: user.name })}
         locationOptions={locationOptions}
         isAdmin={isAdmin}
@@ -162,7 +249,9 @@ export default function Dashboard({ user }: { user: User }) {
       onSelect={setSelectedId}
       onEdit={editJob}
       onDelete={deleteJob}
+      onPrintReceipt={handlePrintReceipt}
       isAdmin={isAdmin}
     />
+    <button className="fab" onClick={newRoute} aria-label="נסיעה חדשה">+</button>
   </main>;
 }

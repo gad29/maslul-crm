@@ -12,6 +12,7 @@ type Props = {
   draft: Job;
   setDraft: (job: Job) => void;
   onSave: () => void;
+  onQueue: () => void;
   onReset: () => void;
   locationOptions: string[];
   isAdmin: boolean;
@@ -19,7 +20,7 @@ type Props = {
   users: UserOption[];
 };
 
-export default function JobForm({ draft, setDraft, onSave, onReset, locationOptions, isAdmin, currentUserName, users }: Props) {
+export default function JobForm({ draft, setDraft, onSave, onQueue, onReset, locationOptions, isAdmin, currentUserName, users }: Props) {
   const update = <K extends keyof Job>(key: K, value: Job[K]) => setDraft({ ...draft, [key]: value, updatedAt: new Date().toISOString() });
   const isEditing = draft.createdAt !== draft.updatedAt;
 
@@ -52,6 +53,9 @@ export default function JobForm({ draft, setDraft, onSave, onReset, locationOpti
       <label className="wide">הערות<textarea value={draft.notes} onChange={(e) => update('notes', e.target.value)} placeholder="הנחיות מיוחדות, מספר הזמנה, מספר נוסעים…" /></label>
       <datalist id="locations">{locationOptions.map((loc) => <option value={loc} key={loc} />)}</datalist>
     </div>
-    <button className="primary" type="button" onClick={onSave}>שמירת נסיעה</button>
+    <div className="form-actions">
+      <button className="primary" type="button" onClick={onSave}>שמירת נסיעה</button>
+      <button type="button" onClick={onQueue} title="הוספה לרשימה ושמירת כמה נסיעות בבת אחת">+ הוספה לרשימה</button>
+    </div>
   </section>;
 }
