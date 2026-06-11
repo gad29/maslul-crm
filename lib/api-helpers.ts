@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { parseSessionToken, SESSION_COOKIE, type SessionPayload } from './auth';
+import { prisma } from './prisma';
 
 export function jsonOk(data: Record<string, unknown> = {}) {
   return NextResponse.json({ success: true, ...data });
@@ -13,10 +14,19 @@ export async function getAuthFromRequest(request: NextRequest): Promise<SessionP
   return parseSessionToken(request.cookies.get(SESSION_COOKIE)?.value);
 }
 
+// Re-validates the session against the database so that deactivating a user
+// or changing their role takes effect immediately, not when the cookie expires.
 export async function requireAuth(request: NextRequest): Promise<SessionPayload | NextResponse> {
-  const user = await getAuthFromRequest(request);
-  if (!user) return jsonError('נדרשת התחברות', 401);
-  return user;
+  const session = await getAuthFromRequest(request);
+  if (!session) return jsonError('נדרשת התחברות', 401);
+
+  const user = await prisma.user.findUnique({
+    where: { id: session.userId },
+    select: { isActive: true, role: true, name: true, email: true },
+  });
+  if (!user || !user.isActive) return jsonError('החשבון אינו פעיל', 401);
+
+  return { ...session, role: user.role, name: user.name, email: user.email };
 }
 
 export async function requireAdmin(request: NextRequest): Promise<SessionPayload | NextResponse> {

@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin, isErrorResponse, jsonOk, jsonError } from '@/lib/api-helpers';
 import { hashPassword } from '@/lib/passwords';
+import { EMAIL_RE, str } from '@/lib/validate';
 import { Role } from '@prisma/client';
 
 export async function GET(request: NextRequest) {
@@ -27,11 +28,16 @@ export async function POST(request: NextRequest) {
       return jsonError('נדרש שם, אימייל וסיסמה', 400);
     }
 
-    if (body.password.length < 6) {
+    if (body.password.length < 6 || body.password.length > 200) {
       return jsonError('הסיסמה חייבת להכיל לפחות 6 תווים', 400);
     }
 
-    const existing = await prisma.user.findUnique({ where: { email: body.email.toLowerCase().trim() } });
+    const email = body.email.toLowerCase().trim();
+    if (!EMAIL_RE.test(email)) {
+      return jsonError('כתובת אימייל לא תקינה', 400);
+    }
+
+    const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) return jsonError('אימייל כבר קיים במערכת', 409);
 
     const role = body.role === 'ADMIN' ? Role.ADMIN : Role.WORKER;
@@ -39,8 +45,8 @@ export async function POST(request: NextRequest) {
 
     const user = await prisma.user.create({
       data: {
-        name: body.name.trim(),
-        email: body.email.toLowerCase().trim(),
+        name: str(body.name, 100),
+        email,
         password: hashed,
         role,
       },

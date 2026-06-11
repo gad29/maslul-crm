@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, requireAdmin, isErrorResponse, jsonOk, jsonError } from '@/lib/api-helpers';
 import { vehicleTypeFromUI, paymentStatusFromUI, receiptStatusFromUI, jobToUI } from '@/lib/enum-maps';
+import { str, clampPrice, DATE_RE, TIME_RE } from '@/lib/validate';
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -36,17 +37,23 @@ export async function PUT(request: NextRequest, context: Ctx) {
     const body = await request.json();
 
     const data: Record<string, unknown> = {};
-    if (body.date !== undefined) data.date = body.date;
-    if (body.time !== undefined) data.time = body.time;
-    if (body.workType !== undefined) data.workType = body.workType;
-    if (body.driver !== undefined) data.driver = body.driver;
-    if (body.client !== undefined) data.client = body.client;
-    if (body.company !== undefined) data.company = body.company;
-    if (body.from !== undefined) data.from = body.from;
-    if (body.to !== undefined) data.to = body.to;
-    if (body.region !== undefined) data.region = body.region;
-    if (body.price !== undefined) data.price = Number(body.price) || 0;
-    if (body.notes !== undefined) data.notes = body.notes;
+    if (body.date !== undefined) {
+      if (!DATE_RE.test(body.date)) return jsonError('תאריך לא תקין', 400);
+      data.date = body.date;
+    }
+    if (body.time !== undefined) {
+      if (!TIME_RE.test(body.time)) return jsonError('שעה לא תקינה', 400);
+      data.time = body.time;
+    }
+    if (body.workType !== undefined) data.workType = str(body.workType, 200);
+    if (body.driver !== undefined) data.driver = str(body.driver, 200);
+    if (body.client !== undefined) data.client = str(body.client, 200);
+    if (body.company !== undefined) data.company = str(body.company, 200);
+    if (body.from !== undefined) data.from = str(body.from, 300);
+    if (body.to !== undefined) data.to = str(body.to, 300);
+    if (body.region !== undefined) data.region = str(body.region, 100);
+    if (body.price !== undefined) data.price = clampPrice(body.price);
+    if (body.notes !== undefined) data.notes = str(body.notes, 2000);
 
     if (body.vehicleType !== undefined) {
       const mapped = vehicleTypeFromUI[body.vehicleType];

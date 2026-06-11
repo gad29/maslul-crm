@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, isErrorResponse, jsonOk, jsonError } from '@/lib/api-helpers';
 import { vehicleTypeFromUI, paymentStatusFromUI, receiptStatusFromUI, jobToUI } from '@/lib/enum-maps';
+import { str, clampPrice, DATE_RE, TIME_RE } from '@/lib/validate';
 import type { Prisma } from '@prisma/client';
 
 export async function GET(request: NextRequest) {
@@ -71,6 +72,10 @@ export async function POST(request: NextRequest) {
       return jsonError('יש למלא תאריך, שעה, מקום איסוף ויעד הורדה', 400);
     }
 
+    if (!DATE_RE.test(body.date) || !TIME_RE.test(body.time)) {
+      return jsonError('תאריך או שעה לא תקינים', 400);
+    }
+
     const vehicleType = vehicleTypeFromUI[body.vehicleType || '5-seater'];
     const paymentStatus = paymentStatusFromUI[body.paymentStatus || 'unpaid'];
     const receiptStatus = receiptStatusFromUI[body.receiptStatus || 'not sent'];
@@ -89,17 +94,17 @@ export async function POST(request: NextRequest) {
         date: body.date,
         time: body.time,
         vehicleType,
-        workType: body.workType || '',
-        driver: body.driver || '',
-        client: body.client || '',
-        company: body.company || '',
-        from: body.from.trim(),
-        to: body.to.trim(),
-        region: body.region || '',
-        price: Number(body.price) || 0,
+        workType: str(body.workType, 200),
+        driver: str(body.driver, 200),
+        client: str(body.client, 200),
+        company: str(body.company, 200),
+        from: str(body.from, 300),
+        to: str(body.to, 300),
+        region: str(body.region, 100),
+        price: clampPrice(body.price),
         paymentStatus,
         receiptStatus,
-        notes: body.notes || '',
+        notes: str(body.notes, 2000),
         takenById,
       },
       include: { takenBy: { select: { id: true, name: true } } },

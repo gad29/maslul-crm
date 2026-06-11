@@ -15,7 +15,7 @@ export async function PUT(request: NextRequest, context: Ctx) {
 
   try {
     const body = await request.json() as { password?: string };
-    if (!body.password || body.password.length < 6) {
+    if (!body.password || body.password.length < 6 || body.password.length > 200) {
       return jsonError('הסיסמה חייבת להכיל לפחות 6 תווים', 400);
     }
 

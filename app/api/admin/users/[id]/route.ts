@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin, isErrorResponse, jsonOk, jsonError } from '@/lib/api-helpers';
+import { EMAIL_RE, str } from '@/lib/validate';
 import { Role } from '@prisma/client';
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -39,9 +40,10 @@ export async function PUT(request: NextRequest, context: Ctx) {
     }
 
     const data: Record<string, unknown> = {};
-    if (body.name?.trim()) data.name = body.name.trim();
+    if (body.name?.trim()) data.name = str(body.name, 100);
     if (body.email?.trim()) {
       const emailLower = body.email.toLowerCase().trim();
+      if (!EMAIL_RE.test(emailLower)) return jsonError('כתובת אימייל לא תקינה', 400);
       if (emailLower !== existing.email) {
         const dup = await prisma.user.findUnique({ where: { email: emailLower } });
         if (dup) return jsonError('אימייל כבר קיים במערכת', 409);
