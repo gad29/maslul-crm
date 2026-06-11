@@ -1,0 +1,12 @@
+{
+  "appId": "work.ghsystems.maslul",
+  "appName": "מסלול CRM",
+  "webDir": "www",
+  "server": {
+    "url": "https://maslul.ghsystems.work",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
